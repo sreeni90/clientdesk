@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 // owner_user_id is changed only by the ownership transfer action.
@@ -53,6 +54,50 @@ class Workspace extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
+    }
+
+    public function companies(): HasMany
+    {
+        return $this->hasMany(Company::class);
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(Contact::class);
+    }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
+    }
+
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(Reminder::class);
+    }
+
+    public function imports(): HasMany
+    {
+        return $this->hasMany(Import::class);
+    }
+
+    public function pipeline(): HasOne
+    {
+        return $this->hasOne(Pipeline::class);
+    }
+
+    /** Users with an active membership, for owner pickers. Ordered by name. */
+    public function activeUsers()
+    {
+        return User::query()
+            ->whereIn('id', $this->memberships()->active()->select('user_id'))
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function hasActiveMember(int|string|null $userId): bool
+    {
+        return $userId !== null && $userId !== '' && $this->memberships()->active()->where('user_id', (int) $userId)->exists();
     }
 
     public function isOwner(User $user): bool
