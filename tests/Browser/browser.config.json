@@ -11,6 +11,10 @@
     ],
     "startPaths": [
         "/dashboard",
+        "/w/{ws}/today",
+        "/w/{ws}/contacts",
+        "/w/{ws}/pipeline",
+        "/w/{ws}/reports",
         "/profile",
         "/workspaces/create",
         "/operator"
@@ -24,7 +28,7 @@
         "^/reset-password",
         "/files/\\d+$"
     ],
-    "maxPages": 30,
+    "maxPages": 50,
     "errorForms": [
         {
             "name": "sign in with a wrong password",
@@ -74,6 +78,31 @@
     ],
     "keyScreens": [
         {
+            "name": "today",
+            "match": "^/w/[^/]+/today$",
+            "label": "Today"
+        },
+        {
+            "name": "contacts",
+            "match": "^/w/[^/]+/contacts$",
+            "label": "Contacts"
+        },
+        {
+            "name": "contact-form-error",
+            "match": "^/w/[^/]+/contacts/create-error$",
+            "label": "New contact without an email"
+        },
+        {
+            "name": "pipeline",
+            "match": "^/w/[^/]+/pipeline$",
+            "label": "Pipeline"
+        },
+        {
+            "name": "reports",
+            "match": "^/w/[^/]+/reports$",
+            "label": "Reports"
+        },
+        {
             "name": "home",
             "match": "^/$",
             "label": "Home page"
@@ -97,11 +126,6 @@
             "name": "members",
             "match": "^/w/[^/]+/members$",
             "label": "Members"
-        },
-        {
-            "name": "files",
-            "match": "^/w/[^/]+/files$",
-            "label": "Files"
         },
         {
             "name": "settings",
