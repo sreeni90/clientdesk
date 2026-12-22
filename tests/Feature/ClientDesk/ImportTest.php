@@ -40,8 +40,8 @@ class ImportTest extends TestCase
         $this->contactFor($ws, $ws->owner, 'Existing Person', 'Existing@Example.org');
         $import = $this->preview($ws);
 
-        $this->assertSame(['name' => 0, 'email' => 1, 'company' => 2, 'phone' => 3], $import->mapping_json);
-        $this->assertSame(['insert' => 2, 'skip' => 2, 'reject' => 2, 'total' => 6], $import->preview_json['counts']);
+        $this->assertEquals(['name' => 0, 'email' => 1, 'company' => 2, 'phone' => 3], $import->mapping_json);
+        $this->assertEquals(['insert' => 2, 'skip' => 2, 'reject' => 2, 'total' => 6], $import->preview_json['counts']);
         $this->assertSame(0, Contact::query()->where('normalized_email', 'avery@example.com')->count(), 'Nothing is added at preview.');
         Storage::disk('local')->assertExists($import->source_path);
 
@@ -77,7 +77,7 @@ class ImportTest extends TestCase
         $this->assertSame(6, $c['inserted'] + $c['skipped'] + $c['rejected']);
         $this->assertSame($c['total'], count($import->result_json['rows']));
         $this->assertSame('Existing Person', $existing->refresh()->name);
-        $this->assertSame([$sam->id, $sam->id], Contact::query()->whereIn('normalized_email', ['avery@example.com', 'blake@example.net'])->pluck('owner_id')->all());
+        $this->assertSame([$sam->id, $sam->id], Contact::query()->whereIn('normalized_email', ['avery@example.com', 'blake@example.net'])->orderBy('id')->pluck('owner_id')->all());
         $this->assertSame('Example Studio', Contact::query()->where('normalized_email', 'avery@example.com')->sole()->company->name);
     }
 
@@ -147,6 +147,17 @@ class ImportTest extends TestCase
         $this->assertNull(Contact::query()->where('normalized_email', 'avery@example.com')->sole()->company_id);
     }
 
+    public function test_the_token_does_not_depend_on_the_order_of_stored_json_keys(): void
+    {
+        // MySQL returns JSON object keys sorted its own way; the token must not change with it.
+        $a = new Import(['source_digest' => str_repeat('a', 64), 'assign_to_id' => 1, 'mapping_json' => ['name' => 0, 'email' => 1, 'company' => 2]]);
+        $b = new Import(['source_digest' => str_repeat('a', 64), 'assign_to_id' => 1, 'mapping_json' => ['email' => 1, 'company' => 2, 'name' => 0]]);
+        $c = new Import(['source_digest' => str_repeat('a', 64), 'assign_to_id' => 1, 'mapping_json' => ['email' => 0, 'name' => 1, 'company' => 2]]);
+
+        $this->assertSame($a->previewToken(), $b->previewToken());
+        $this->assertNotSame($a->previewToken(), $c->previewToken());
+    }
+
     public function test_rows_left_out_in_the_preview_are_skipped(): void
     {
         $ws = $this->crm();
@@ -172,7 +183,7 @@ class ImportTest extends TestCase
         $ws = $this->crm();
         $import = $this->preview($ws, "First name;Last name;E-mail\nAvery;Example;avery@example.com\n");
 
-        $this->assertSame(['name' => 0, 'last_name' => 1, 'email' => 2], $import->mapping_json);
+        $this->assertEquals(['name' => 0, 'last_name' => 1, 'email' => 2], $import->mapping_json);
         $this->apply($ws, $import)->assertRedirect();
         $this->assertSame('Avery Example', Contact::query()->sole()->name);
     }
@@ -203,7 +214,7 @@ class ImportTest extends TestCase
         }
         $import = $this->preview($ws, $rows);
         $this->assertSame(500, $import->preview_json['counts']['insert']);
-        $this->assertSame(['name' => 0, 'email' => 1], $import->mapping_json);
+        $this->assertEquals(['name' => 0, 'email' => 1], $import->mapping_json);
     }
 
     public function test_only_managers_import(): void

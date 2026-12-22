@@ -4,7 +4,7 @@ Results of the ClientDesk product cases (A07-T01 to A07-T06) and the shared rele
 
 ## Run of 22 December 2026, ClientDesk 0.1.0 (pre-release)
 
-Environment: Laravel 13.48.0, Livewire 4.4.13, PHP 8.3.6 (CLI, the PHP built-in web server and `php artisan serve`), Composer 2.8.12, Node 22.24. Databases: MariaDB 10.11.14 and SQLite. The automated suite (182 tests) passed on MariaDB; on SQLite 179 pass and 3 are skipped by design (the full browser install and the two race tests need MySQL or MariaDB). CI repeats the suite on PHP 8.3 with MySQL 8.4 and PHP 8.4 with MariaDB 10.11.
+Environment: Laravel 13.48.0, Livewire 4.4.13, PHP 8.3.6 (CLI, the PHP built-in web server and `php artisan serve`), Composer 2.8.12, Node 22.24. Databases: MariaDB 10.11.14 and SQLite. The automated suite (183 tests) passed on MariaDB; on SQLite 180 pass and 3 are skipped by design (the full browser install and the two race tests need MySQL or MariaDB). CI repeats the suite on PHP 8.3 with MySQL 8.4 and PHP 8.4 with MariaDB 10.11.
 
 Manual runs on MariaDB:
 
@@ -44,6 +44,7 @@ Ticket completion conditions: A07-01 each salesperson sees the right customers (
 ## Problems found and fixed during these checks
 
 - An `E-mail` column header was not recognized because hyphens were turned into spaces before matching. The import now recognizes `E-mail` and `E-mail address`.
+- On MySQL 8.4 (CI), confirming an import failed with "The preview changed": MySQL returns JSON object keys in its own order, which changed the confirmation token. The token now sorts the column mapping first, with a test for it.
 - The browser pass followed the new-deal address without its contact and got a 404. That address now leads to Contacts with a hint.
 
 The starter's own fixes are listed in the [starter's checks](https://github.com/sreeni90/laravel-saas-starter/blob/main/docs/CHECKS.md).

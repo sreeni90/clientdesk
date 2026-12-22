@@ -47,6 +47,10 @@ class Import extends Model
     /** The token a confirmation must carry: the file digest and the exact mapping it was previewed with. */
     public function previewToken(): string
     {
-        return hash('sha256', $this->source_digest.'|'.json_encode($this->mapping_json).'|'.$this->assign_to_id);
+        // MySQL returns JSON object keys in its own order, so sort them first.
+        $mapping = $this->mapping_json;
+        ksort($mapping);
+
+        return hash('sha256', $this->source_digest.'|'.json_encode($mapping).'|'.$this->assign_to_id);
     }
 }
