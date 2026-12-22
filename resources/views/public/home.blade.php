@@ -1,5 +1,5 @@
 <x-layouts.guest :title="config('app.name')">
-    <p class="mb-6 text-zinc-700 dark:text-zinc-300">A self-hosted application built on the shared starter.</p>
+    <p class="mb-6 text-zinc-700 dark:text-zinc-300">ClientDesk is a self-hosted sales CRM: contacts, a CSV import that never overwrites, a pipeline with clear ownership and a short daily list of follow-ups.</p>
     <div class="flex flex-wrap gap-3">
         @auth
             <a href="{{ route('dashboard') }}" class="btn-primary">Open dashboard</a>

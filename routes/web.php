@@ -7,6 +7,13 @@ use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\ClientDesk\CompanyController;
+use App\Http\Controllers\ClientDesk\ContactController;
+use App\Http\Controllers\ClientDesk\DealController;
+use App\Http\Controllers\ClientDesk\FollowUpController;
+use App\Http\Controllers\ClientDesk\ImportController;
+use App\Http\Controllers\ClientDesk\PipelineController;
+use App\Http\Controllers\ClientDesk\ReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\InstallController;
@@ -93,5 +100,52 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/activity/export', [ActivityController::class, 'export'])->name('activity.export');
 
         Route::post('/deliveries/{delivery}/retry', [DeliveryController::class, 'retry'])->whereNumber('delivery')->name('deliveries.retry');
+
+        // ClientDesk. Record ids are looked up inside the workspace, then checked by policy.
+        Route::get('/today', [FollowUpController::class, 'today'])->name('today');
+        Route::post('/reminders/{reminder}/complete', [FollowUpController::class, 'complete'])->whereNumber('reminder')->name('reminders.complete');
+        Route::patch('/reminders/{reminder}', [FollowUpController::class, 'reschedule'])->whereNumber('reminder')->name('reminders.update');
+
+        Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
+        Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
+        Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
+        Route::get('/contacts/export', [ContactController::class, 'export'])->name('contacts.export');
+        Route::get('/contacts/{contact}', [ContactController::class, 'show'])->whereNumber('contact')->name('contacts.show');
+        Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])->whereNumber('contact')->name('contacts.edit');
+        Route::put('/contacts/{contact}', [ContactController::class, 'update'])->whereNumber('contact')->name('contacts.update');
+        Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])->whereNumber('contact')->middleware('recent.password')->name('contacts.destroy');
+        Route::post('/contacts/{contact}/state', [ContactController::class, 'state'])->whereNumber('contact')->name('contacts.state');
+        Route::post('/contacts/{contact}/qualify', [ContactController::class, 'qualify'])->whereNumber('contact')->name('contacts.qualify');
+        Route::post('/contacts/{contact}/activities', [FollowUpController::class, 'storeActivity'])->whereNumber('contact')->name('contacts.activities.store');
+        Route::post('/contacts/{contact}/reminders', [FollowUpController::class, 'storeReminder'])->whereNumber('contact')->name('contacts.reminders.store');
+
+        Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
+        Route::get('/companies/{company}/edit', [CompanyController::class, 'edit'])->whereNumber('company')->name('companies.edit');
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])->whereNumber('company')->name('companies.update');
+
+        Route::get('/imports/new', [ImportController::class, 'create'])->name('imports.create');
+        Route::post('/imports/preview', [ImportController::class, 'preview'])->middleware('throttle:imports')->name('imports.preview');
+        Route::get('/imports/{import}', [ImportController::class, 'show'])->whereNumber('import')->name('imports.show');
+        Route::put('/imports/{import}/mapping', [ImportController::class, 'mapping'])->whereNumber('import')->name('imports.mapping');
+        Route::post('/imports/{import}/apply', [ImportController::class, 'apply'])->whereNumber('import')->name('imports.apply');
+
+        Route::get('/pipeline', [PipelineController::class, 'index'])->name('pipeline.index');
+        Route::get('/pipeline/settings', [PipelineController::class, 'settings'])->name('pipeline.settings');
+        Route::put('/pipeline/settings', [PipelineController::class, 'update'])->name('pipeline.update');
+        Route::post('/pipeline/stages', [PipelineController::class, 'storeStage'])->name('stages.store');
+        Route::put('/pipeline/stages/{stage}', [PipelineController::class, 'updateStage'])->whereNumber('stage')->name('stages.update');
+        Route::post('/pipeline/stages/{stage}/move', [PipelineController::class, 'moveStage'])->whereNumber('stage')->name('stages.move');
+        Route::delete('/pipeline/stages/{stage}', [PipelineController::class, 'destroyStage'])->whereNumber('stage')->name('stages.destroy');
+
+        Route::get('/deals/create', [DealController::class, 'create'])->name('deals.create');
+        Route::post('/deals', [DealController::class, 'store'])->name('deals.store');
+        Route::get('/deals/export', [DealController::class, 'export'])->name('deals.export');
+        Route::get('/deals/{deal}', [DealController::class, 'show'])->whereNumber('deal')->name('deals.show');
+        Route::get('/deals/{deal}/edit', [DealController::class, 'edit'])->whereNumber('deal')->name('deals.edit');
+        Route::put('/deals/{deal}', [DealController::class, 'update'])->whereNumber('deal')->name('deals.update');
+        Route::patch('/deals/{deal}/stage', [DealController::class, 'stage'])->whereNumber('deal')->name('deals.stage');
+
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     });
 });

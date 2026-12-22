@@ -5,6 +5,10 @@
     $role = $currentRole ?? null;
     $links = [];
     if ($workspace) {
+        $links[] = ['Today', route('today', $workspace->slug), request()->routeIs('today')];
+        $links[] = ['Contacts', route('contacts.index', $workspace->slug), request()->routeIs('contacts.*', 'companies.*', 'imports.*')];
+        $links[] = ['Pipeline', route('pipeline.index', $workspace->slug), request()->routeIs('pipeline.*', 'deals.*')];
+        $links[] = ['Reports', route('reports.index', $workspace->slug), request()->routeIs('reports.*')];
         $links[] = ['Overview', route('workspaces.show', $workspace->slug), request()->routeIs('workspaces.show')];
         $links[] = ['Members', route('workspaces.members', $workspace->slug), request()->routeIs('workspaces.members')];
         $links[] = ['Files', route('files.index', $workspace->slug), request()->routeIs('files.*')];
