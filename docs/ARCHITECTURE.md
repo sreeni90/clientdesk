@@ -54,3 +54,26 @@ Registration never grants a membership. Invitations are accepted once, by POST, 
 3. Put routes inside the `w/{ws}` group and load records through the workspace.
 4. Add feature tests for the happy path, a role that is refused (403) and a cross-workspace replay (404).
 5. Add new tables to the isolation test and check that `starter:backup` picks them up (it backs up every table that is not a framework table).
+
+## ClientDesk
+
+| Piece | Where |
+| --- | --- |
+| Tables | `companies`, `contacts`, `pipelines`, `stages`, `deals`, `activities`, `reminders`, `imports` (migration `2026_12_22_000100_create_clientdesk_tables`) |
+| Abilities | `crm.use` (member), `crm.team`, `crm.import`, `crm.pipeline` (manager), `crm.export` (owner) in `ClientDeskServiceProvider`; record rules in `ContactPolicy`, `DealPolicy`, `ReminderPolicy`, `CompanyPolicy` |
+| Use cases | `app/Actions/ClientDesk`: `SaveContact`, `ChangeLeadState`, `QualifyContact`, `SaveDeal`, `MoveDeal`, `LogActivity`, `Reminders`, `Imports`, `DeleteContact` |
+| Support | `App\Support\ClientDesk`: `Money` (integer minor units), `Pipelines` (default pipeline), `CsvReader`, `Totals` |
+| Screens | `app/Http/Controllers/ClientDesk`, views in `resources/views/clientdesk` |
+
+**Ownership.** Records are loaded through the workspace, then checked by policy. A sales member who asks for a record that is not theirs gets the same 404 as for one that does not exist, on every screen and action, and the contact page lists only the timeline entries of deals the viewer may open.
+
+**One email form.** `Contact::normalizeEmail()` (trim, lowercase) is used by the form, the import preview and the import apply. `(workspace_id, normalized_email)` is unique in the database, so a race between two writers ends in one contact and a friendly duplicate message.
+
+**Conversion once.** Qualifying sets `deals.conversion_key = contact:{id}`, unique per workspace, inside a transaction that locks the contact row. A replay finds the deal and returns it; a simultaneous request waits for the lock or hits the unique key and returns the same deal (tested with two processes on MariaDB).
+
+**One won, one lost.** `stages.outcome` holds `won` or `lost` for the two outcome stages and is null for open ones; `(pipeline_id, outcome)` is unique.
+
+**Import.** The upload is stored under a random name in `workspaces/{id}/imports/` on the private disk and bound to the preview by its SHA-256. The confirmation carries a token made from the digest, the column mapping and the chosen owner, so it applies exactly the preview the manager saw. Apply locks the import row, rechecks the token, expiry, the manager's role, the owner's membership and the file's digest, then re-runs the duplicate check against the database and inserts each row in its own savepoint. Every row gets a recorded outcome. `clientdesk:prune-imports` (hourly) and every preview request expire old previews and delete their files.
+
+**Time.** Follow-ups are entered in the owner's wall-clock time and stored in UTC; Today decides overdue and today per owner. Reports use whole days in the workspace time zone and the deal's `closed_at`.
+

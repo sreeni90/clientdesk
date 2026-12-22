@@ -17,6 +17,6 @@ Record the product, tag, source commit, owner, test host, PHP and database versi
 - [ ] Confirm no blocker is unresolved and record who reviewed the evidence.
 - [ ] Update README, installation guide, migration notes, changelog and security policy.
 - [ ] Include actual license notices, approved assets and synthetic demo data only.
-- [ ] Sign or verify the release tag. Publish the ZIP and its checksum on the release page.
+- [ ] Sign or verify the release tag on a commit that contains `.github/workflows/release.yml`. Publish the release: the `Release package` workflow builds the ZIP and its checksum from the tag and attaches both. Check that they appear on the release page and that `sha256sum -c` passes on the download. If the run failed, fix it and start the workflow by hand with the tag.
 - [ ] Open each published link and repeat the first user workflow from the downloaded archive.
 - [ ] Assign someone to collect feedback, triage defects and maintain dependencies.

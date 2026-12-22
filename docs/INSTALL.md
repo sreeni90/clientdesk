@@ -12,6 +12,8 @@ There are two ways to install: the release ZIP with the browser installer (share
 
 ## Release ZIP with the browser installer
 
+Download `clientdesk-<version>-install.zip` and its `.sha256` file from the [release page](https://github.com/sreeni90/clientdesk/releases). They are attached to every release by the `Release package` workflow. To build the ZIP yourself from a tag, run `scripts/build-release.sh <version>` (needs PHP, Composer, Node and npm), or use the source checkout below.
+
 1. In the control panel, select PHP 8.3 or 8.4, enable HTTPS and the extensions above. Create the database and its user. Write down the full names, including any account prefix.
 2. Check the download: `sha256sum -c <name>-install.zip.sha256` should print `OK`.
 3. Upload and extract the ZIP into a private folder, for example `/home/account/apps/myapp`. Point the subdomain's document root to its `public/` folder. Nothing outside `public/` should be reachable from the web.
@@ -46,6 +48,8 @@ php artisan starter:install
 - Sign in, open the workspace, upload a small text file and download it again.
 - Open **Installation** and send a test email. Check that it arrived.
 - Open a file's download link in a private window: it must ask you to sign in.
+- Open **Contacts**, choose **Import CSV** and upload a small file with one row repeated in different capitals. The preview must flag the repeat; confirm and check that one contact was added and the counts add up.
+- Qualify the contact, book a follow-up for today and check that **Today** lists it. Mark it done, close the deal as won and check **Reports**: the amount leaves open value and joins won value.
 
 ## After install
 

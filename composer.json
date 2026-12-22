@@ -2,14 +2,14 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "sreeni90/clientdesk",
     "type": "project",
-    "description": "ClientDesk, a self-hosted Laravel application.",
+    "description": "ClientDesk: a self-hosted sales CRM on Laravel. Contacts with clear ownership, safe CSV import with preview, a pipeline with one-time lead conversion, follow-ups in each owner's time zone and reproducible totals.",
     "keywords": [
         "laravel",
         "livewire",
-        "saas",
-        "self-hosted",
-        "starter",
-        "multi-tenant"
+        "crm",
+        "sales",
+        "pipeline",
+        "self-hosted"
     ],
     "homepage": "https://github.com/sreeni90/clientdesk",
     "license": "MIT",
