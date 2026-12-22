@@ -1,0 +1,11 @@
+{
+    "private": true,
+    "description": "Browser pass for check S-T08 (keyboard only, 360 px) and screenshots. Uses the Chrome already on the machine; downloads no browser.",
+    "type": "module",
+    "scripts": {
+        "check": "node run.mjs"
+    },
+    "devDependencies": {
+        "playwright-core": "1.66.1"
+    }
+}

@@ -1,0 +1,117 @@
+{
+    "login": {
+        "emailField": "#field-email",
+        "email": "owner@example.org",
+        "password": "Browser-Check-Pass-9"
+    },
+    "guestPaths": [
+        "/",
+        "/login",
+        "/forgot-password"
+    ],
+    "startPaths": [
+        "/dashboard",
+        "/profile",
+        "/workspaces/create",
+        "/operator"
+    ],
+    "exclude": [
+        "^/logout",
+        "/export",
+        "/download",
+        "\\.(png|svg|csv|zip|json|xml|txt)$",
+        "^/email/verify",
+        "^/reset-password",
+        "/files/\\d+$"
+    ],
+    "maxPages": 30,
+    "errorForms": [
+        {
+            "name": "sign in with a wrong password",
+            "path": "/login",
+            "fields": {
+                "#field-email": "owner@example.org",
+                "#field-password": "Not-The-Password-1"
+            }
+        },
+        {
+            "name": "reset with an invalid email",
+            "path": "/forgot-password",
+            "removeRequired": true,
+            "fields": {
+                "#field-email": "not-an-email"
+            }
+        },
+        {
+            "name": "profile with an empty name",
+            "path": "/profile",
+            "signedIn": true,
+            "removeRequired": true,
+            "fields": {
+                "#field-name": ""
+            }
+        },
+        {
+            "name": "new password too short",
+            "path": "/profile",
+            "signedIn": true,
+            "removeRequired": true,
+            "fields": {
+                "#pw-current": "Not-The-Password-1",
+                "#field-password": "short",
+                "#field-password_confirmation": "other"
+            }
+        },
+        {
+            "name": "workspace name over 120 characters",
+            "path": "/workspaces/create",
+            "signedIn": true,
+            "removeRequired": true,
+            "fields": {
+                "#field-name": "A workspace name that keeps going well past the limit so the error message has to wrap neatly inside a narrow phone screen without any sideways scrolling"
+            }
+        }
+    ],
+    "keyScreens": [
+        {
+            "name": "home",
+            "match": "^/$",
+            "label": "Home page"
+        },
+        {
+            "name": "sign-in",
+            "match": "^/login$",
+            "label": "Sign in"
+        },
+        {
+            "name": "sign-in-error",
+            "match": "^/login-error$",
+            "label": "Sign in with a wrong password"
+        },
+        {
+            "name": "workspace-overview",
+            "match": "^/w/[^/]+$",
+            "label": "Workspace overview"
+        },
+        {
+            "name": "members",
+            "match": "^/w/[^/]+/members$",
+            "label": "Members"
+        },
+        {
+            "name": "files",
+            "match": "^/w/[^/]+/files$",
+            "label": "Files"
+        },
+        {
+            "name": "settings",
+            "match": "^/w/[^/]+/settings$",
+            "label": "Workspace settings"
+        },
+        {
+            "name": "installation",
+            "match": "^/operator$",
+            "label": "Installation (operator)"
+        }
+    ]
+}

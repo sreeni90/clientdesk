@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.blade.php diff=html
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.php diff=php
+
+# Kept out of `git archive`, which the release script uses for the install ZIP.
+/.github export-ignore
+/tests export-ignore
+/scripts export-ignore
+/phpunit.xml export-ignore
+/.editorconfig export-ignore
+/.gitattributes export-ignore
+/docs/screenshots export-ignore

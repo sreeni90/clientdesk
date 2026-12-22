@@ -1,0 +1,121 @@
+name: CI
+
+# Kept small on purpose: two jobs cover both PHP versions and both database
+# engines, documentation-only changes skip CI, and a newer push cancels an
+# older run on the same branch.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }} on ${{ matrix.db.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - php: '8.3'
+            db: { name: 'MySQL 8.4', image: 'mysql:8.4', driver: mysql }
+          - php: '8.4'
+            db: { name: 'MariaDB 10.11', image: 'mariadb:10.11', driver: mariadb }
+
+    services:
+      database:
+        image: ${{ matrix.db.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MARIADB_ROOT_PASSWORD: root
+          MYSQL_DATABASE: starter_test
+          MARIADB_DATABASE: starter_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="${{ matrix.db.driver == 'mysql' && 'mysqladmin ping -proot' || 'healthcheck.sh --connect --innodb_initialized' }}"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      DB_CONNECTION: ${{ matrix.db.driver }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: starter_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      INSTALLER_TEST_DB_DRIVER: ${{ matrix.db.driver }}
+      INSTALLER_TEST_DB_HOST: 127.0.0.1
+      INSTALLER_TEST_DB_PORT: 3306
+      INSTALLER_TEST_DB_DATABASE: starter_install
+      INSTALLER_TEST_DB_USERNAME: root
+      INSTALLER_TEST_DB_PASSWORD: root
+      RESTORE_TEST_DB_DATABASE: starter_restore
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ctype, curl, dom, fileinfo, filter, hash, mbstring, openssl, pcre, pdo, pdo_mysql, session, tokenizer, xml, zip, gd
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ matrix.php }}-
+
+      - name: Record versions
+        run: |
+          php -v | head -1
+          composer --version
+          mysql -h127.0.0.1 -uroot -proot -e 'SELECT VERSION();'
+
+      - name: Validate and audit dependencies
+        run: |
+          composer validate --strict
+          composer install --prefer-dist --no-interaction --no-progress
+          composer audit --locked
+
+      - name: Build assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+
+      - name: Prepare databases
+        run: mysql -h127.0.0.1 -uroot -proot -e 'CREATE DATABASE starter_install; CREATE DATABASE starter_restore;'
+
+      - name: Check code style
+        run: vendor/bin/pint --test
+
+      - name: Run tests
+        run: php artisan test
+
+      - name: Install from the command line and load the empty dashboard
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate:fresh --force
+          php artisan starter:install --name=CI --email=ci@example.org --password=Ci-Check-Pass-9 --workspace=CI
+          php artisan serve --port=8000 > /tmp/serve.log 2>&1 &
+          sleep 3
+          curl -fsS http://127.0.0.1:8000/up > /dev/null
+          curl -fsS http://127.0.0.1:8000/login | grep -q 'Sign in'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/install)" = 404

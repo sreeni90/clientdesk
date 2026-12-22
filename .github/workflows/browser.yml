@@ -1,0 +1,105 @@
+name: Browser pass
+
+# Shared check S-T08: keyboard only, long labels, 360 px viewport.
+# Installs the app on SQLite, signs in with the keyboard, walks every page it
+# can reach with Tab, sends forms with bad input and takes screenshots at
+# 360 px and 1280 px. Uses the Google Chrome that GitHub's ubuntu runner
+# already has, so no browser is downloaded. Screenshots are kept as a
+# workflow artifact for 7 days; nothing is committed by this workflow.
+# Runs only when interface code changes on main, or by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'resources/**'
+      - 'routes/**'
+      - 'tests/Browser/**'
+      - '.github/workflows/browser.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Keyboard and 360 px pass
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_ENV: local
+      APP_DEBUG: 'false'
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+      MAIL_MAILER: log
+      OUT_DIR: ${{ github.workspace }}/browser-report
+      # Long names on purpose: they must wrap, not push the page sideways.
+      OWNER_NAME: Maximiliana Bartholomew-Wolfeschlegelsteinhausen Featherstonehaugh
+      WORKSPACE_NAME: Northern Hemisphere Community Gardening Cooperative and Seed Library Volunteers
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ctype, curl, dom, fileinfo, filter, hash, mbstring, openssl, pcre, pdo, pdo_sqlite, session, tokenizer, xml, zip, gd
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/Browser/package-lock.json
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache/files
+          key: composer-8.3-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-8.3-
+
+      - name: Install dependencies and build assets
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm ci --prefix tests/Browser --ignore-scripts --no-audit --no-fund
+
+      - name: Install the app with long names
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force
+          php artisan starter:install \
+            --name="$OWNER_NAME" --email=owner@example.org --password=Browser-Check-Pass-9 --workspace="$WORKSPACE_NAME"
+          if [ -f tests/Browser/seed.php ]; then php tests/Browser/seed.php; fi
+          php artisan serve --port=8000 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/up > /dev/null && break; sleep 1; done
+
+      - name: Run the browser pass
+        run: |
+          google-chrome --version
+          node tests/Browser/run.mjs
+          cat "$OUT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Add the report to the summary when the pass fails
+        if: failure()
+        run: |
+          test -f "$OUT_DIR/report.md" && cat "$OUT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+          tail -50 /tmp/serve.log || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: browser-pass
+          path: browser-report
+          retention-days: 7
+          if-no-files-found: ignore
