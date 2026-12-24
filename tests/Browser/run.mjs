@@ -7,10 +7,12 @@
 //      Tab reaches every visible control (opening the mobile menu with Enter
 //      on the way), that each focused control shows a visible change and sits
 //      inside the viewport;
-//   3. submits the forms listed in browser.config.json with bad input and
+//   3. signs in to the customer portal with a seeded one-time link and checks
+//      its pages the same way;
+//   4. submits the forms listed in browser.config.json with bad input and
 //      checks that the errors show up, are tied to their field and can be
 //      reached without a mouse;
-//   4. saves full-page screenshots at 360 px and 1280 px.
+//   5. saves full-page screenshots at 360 px and 1280 px.
 //
 // Usage: node tests/Browser/run.mjs   (BASE_URL, OUT_DIR, CHROME_PATH optional)
 // Exits 1 when any check fails. The report is OUT_DIR/report.md.
@@ -30,6 +32,7 @@ if (existsSync(seeded)) {
     for (const key of ['guestPaths', 'startPaths', 'errorForms', 'keyScreens']) {
         if (extra[key]) config[key] = [...(config[key] || []), ...extra[key]];
     }
+    if (extra.portal) config.portal = extra.portal;
 }
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 const OUT = process.env.OUT_DIR || join(process.cwd(), 'browser-report');
@@ -231,6 +234,9 @@ async function visit(page, phase, path, queue, seen, only = null) {
     if (phase === 'signed-in' && finalPath === '/login') {
         problems.push('Redirected to the sign-in page');
     }
+    if (phase === 'portal' && finalPath !== path && /^\/portal\/[^/]+\/?$/.test(finalPath)) {
+        problems.push('Redirected to the portal sign-in page');
+    }
     if (response && response.status() >= 400) problems.push(`HTTP ${response.status()}`);
     if (finalPath !== path && seen.has(finalPath)) return; // a redirect to a page already checked
     seen.add(finalPath);
@@ -354,8 +360,35 @@ try {
         const p = guestQueue.shift();
         if (!guestSeen.has(p)) await visit(guest, 'guest', p, guestOnly ? guestQueue : null, guestSeen, guestOnly);
     }
-    for (const form of (config.errorForms || []).filter((f) => !f.signedIn)) await errorForm(guest, form);
+    for (const form of (config.errorForms || []).filter((f) => !f.signedIn && !f.portal)) await errorForm(guest, form);
     await guestContext.close();
+
+    // Customer portal: open the emailed sign-in link, continue with the
+    // keyboard, then check the portal's own pages and forms.
+    if (config.portal) {
+        const portalContext = await browser.newContext({ viewport: MOBILE });
+        const portal = await portalContext.newPage();
+        const portalSeen = new Set();
+        await portal.goto(BASE + config.portal.entry, { waitUntil: 'networkidle' });
+        const enterPath = new URL(portal.url()).pathname;
+        await visit(portal, 'portal', enterPath, null, portalSeen);
+        await portal.goto(BASE + enterPath, { waitUntil: 'networkidle' });
+        await portal.focus('main form button');
+        await submitWithEnter(portal);
+        const home = new URL(portal.url()).pathname;
+        if (!/\/home$/.test(home)) {
+            results.push({ phase: 'portal', signedIn: true, path: enterPath, problems: ['Signing in with the emailed portal link did not reach the portal home page'], focusCount: 0, controlCount: 0 });
+        } else {
+            const portalQueue = [home];
+            const portalOnly = [new RegExp(config.portal.crawl)];
+            while (portalQueue.length && portalSeen.size < maxPages) {
+                const p = portalQueue.shift();
+                if (!portalSeen.has(p)) await visit(portal, 'portal', p, portalQueue, portalSeen, portalOnly);
+            }
+            for (const form of (config.errorForms || []).filter((f) => f.portal)) await errorForm(portal, form);
+        }
+        await portalContext.close();
+    }
 
     // Signed in
     const context = await browser.newContext({ viewport: MOBILE });

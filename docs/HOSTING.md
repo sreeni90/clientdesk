@@ -39,8 +39,14 @@ Use the panel's actual PHP binary and path. If the panel has separate time field
 | Email retries | Every minute, bounded batches (`deliveries:retry`). | Owners see "Email not sent yet" and can press **Retry**. |
 | Expired invitations | Removed daily after 30 days (`invitations:purge`). | Still refused on every request; rows stay until removed. |
 | Heartbeat | Recorded every minute (`starter:heartbeat`). | Dashboard and **Installation** say scheduled tasks are not running. |
+| ClientDesk email sync | Every five minutes (`clientdesk:sync-mail`), up to 50 messages a run. Also removes copied email text past each workspace's retention period. | Runs after the page is sent when someone opens **Today** or **Contacts** and the last sync is over 15 minutes old, or from **Sync now**. Old text is removed on those runs. |
+| Portal sign-in links | Old used and expired links removed hourly (`clientdesk:prune-portal-links`). | Still refused on every use; rows stay until removed. |
 
 On a five-minute plan everything still works; retries just happen less often.
+
+## Email sync and the mail server
+
+Email sync connects out to the workspace's IMAP server (usually port 993). Some shared hosts block outgoing connections on mail ports; ask the host if **Test connection** reports that it cannot connect. Mail servers on private or local network addresses (for example a mail server on the same machine) are refused unless you set `CLIENTDESK_MAIL_SYNC_ALLOW_PRIVATE_HOSTS=true`. Set `CLIENTDESK_MAIL_SYNC=false` to switch email sync off for the whole installation. The sync needs no `imap` PHP extension.
 
 ## Never expose the project root
 

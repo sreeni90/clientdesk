@@ -8,7 +8,7 @@
 - `database/<table>.jsonl`: every row of every business table. Framework tables (sessions, cache, jobs, password reset tokens) are left out.
 - `files/workspaces/...`: every private upload.
 
-With `--password`, every entry is AES-256 encrypted. The `APP_KEY` is never included: store `.env` separately. Without the matching key, encrypted columns (such as pending invitation tokens) cannot be read.
+With `--password`, every entry is AES-256 encrypted. The `APP_KEY` is never included: store `.env` separately. Without the matching key, encrypted columns (such as pending invitation tokens, unused portal sign-in links and the email sync password) cannot be read: after restoring into an installation with a different key, a manager enters the mailbox password again on **Portal and email**.
 
 No `mysqldump` is needed, so it works on hosts without shell tools for databases. You can also keep using the hosting panel's own backups.
 

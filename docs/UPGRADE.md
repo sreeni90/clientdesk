@@ -6,6 +6,7 @@ Keep the current release available until the new one passes its checks. Never re
 
 | Upgrading to | From |
 | --- | --- |
+| 0.2.0 | 0.1.0. One migration adds the portal and email sync tables and two columns (`contacts.email_sync`, on for every contact; `activities.shared_at` and `activities.synced_email_id`). Both features stay off until a manager turns them on. Optional new keys: `CLIENTDESK_PORTAL_*` and `CLIENTDESK_MAIL_SYNC*` (see the README). |
 | 0.1.0 | First release; there is nothing to upgrade from yet. |
 
 Each release lists here which earlier versions it accepts.

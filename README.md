@@ -2,7 +2,7 @@
 
 A self-hosted sales CRM for a consultant or a small agency: move from a spreadsheet of leads to a short daily list of contacts, next actions and deals, with clear ownership and pipeline totals you can reproduce.
 
-Status: **0.1.0, not yet released.** Built on the shared [Laravel SaaS Starter](https://github.com/sreeni90/laravel-saas-starter) 0.1.0 (see `STARTER_VERSION` and `.starter-origin`). Names and the support matrix are provisional until the release checks pass on real hosts.
+Status: **0.2.0, ready to tag**. Built on the shared [Laravel SaaS Starter](https://github.com/sreeni90/laravel-saas-starter) 0.1.0 (see `STARTER_VERSION` and `.starter-origin`). Names and the support matrix are provisional until the release checks pass on real hosts.
 
 ## The workflow
 
@@ -12,7 +12,10 @@ Status: **0.1.0, not yet released.** Built on the shared [Laravel SaaS Starter](
 4. **Today.** Overdue and due-today follow-ups, grouped by owner, where *today* is each owner's own day in their time zone. Mark one done or move it to another date. The screen reads the data directly, so it works without cron.
 5. **Reports.** Open value (deals open right now), won value and losses (deals closed in the chosen period, in the workspace time zone). A deal is in one total only, so closing a 500 deal in a 900 pipeline leaves 400 open and adds 500 to won. The owner can export contacts and deals as spreadsheet-safe CSV; each export is written to the activity log.
 
-**Who sees what.** Sales members see and work the contacts, deals and follow-ups assigned to them; anything else is a plain 404. Managers see the whole team, import, assign owners and configure the pipeline. The owner also exports and removes contacts permanently.
+6. **Customer portal** (0.2.0). A manager turns the portal on under **Portal and email**. On a contact page, the contact's owner or a manager ticks that the customer agreed to receive sign-in emails and gives access; the customer is emailed a link. Customers never get a password: at `/portal/<workspace>` they ask for a link sent to the address they agreed to, and each link works once, within 30 minutes. Opening a link asks for a click first, so mail scanners that open links do not use it up. In the portal a customer sees their own deals (title, stage name or *Agreed* / *Closed*, amount), the updates the team shares with them and their own messages, and can send a message, which lands on the timeline and is emailed to the contact's owner. Internal notes, other contacts and reports never show. Access ends when the team removes it, when the customer chooses **Close my portal access**, when the contact's email address changes (the consent was for the old one) or when a manager turns the portal off; any open portal session ends on its next page load. A session also ends after 2 hours without a visit. Asking for a link never reveals whether an address has access.
+7. **Email sync** (0.2.0). A manager connects one IMAP mailbox, such as a shared sales inbox or an address the team copies (Bcc) on customer emails. Emails sent by a team member to a contact are copied onto each recipient contact's timeline; emails from a contact onto that contact's timeline. Only the subject and up to 2,000 characters of text are copied, with quoted replies, signatures and attachments left out; messages over 2 MB keep only their subject. Every other message is read past and stored nowhere. The mailbox is only read: nothing is marked read, moved or deleted. A contact who asked not to be tracked can be left out with the choice on their page. After the retention period (365 days by default, set per workspace) the copied text is removed and the timeline keeps the subject. The password is stored encrypted with `APP_KEY` and never shown again. With cron, sync runs every five minutes; without it, opening **Today** or **Contacts** runs it after the page is sent when the last run is over 15 minutes old, and **Sync now** runs it by hand. A run reads at most 50 messages, never overlaps another and picks up where the last one stopped; the Message-ID keeps a message from being copied twice. It is written in plain PHP and needs no `imap` extension.
+
+**Who sees what.** Sales members see and work the contacts, deals and follow-ups assigned to them, including portal access and copied emails for those contacts; anything else is a plain 404. Managers see the whole team, import, assign owners, configure the pipeline and set up the portal and email sync. The owner also exports and removes contacts permanently.
 
 ### Demo
 
@@ -22,9 +25,11 @@ php artisan clientdesk:demo <workspace-slug>
 
 Runs the handbook's demo script on synthetic data: imports three contacts including one duplicate, qualifies two leads into deals (500 and 400), books a Friday follow-up and marks it done, books another for today, then closes the 500 deal as won and prints the totals (open 400, won 500). It only runs on a workspace with no contacts. All demo names and addresses are made up.
 
-### Limits in 0.1.0
+### Limits in 0.2.0
 
-- One pipeline and one currency per workspace. No email sync, marketing automation or customer portal: those need consent, retention and sender rules first.
+- One pipeline and one currency per workspace. No marketing automation.
+- Email sync reads one IMAP mailbox per workspace with a username and password (or app password). Providers that allow only OAuth sign-in, such as Microsoft 365 work accounts, are not supported yet. ClientDesk never sends email from that mailbox, and replies are written in your own mail program.
+- The portal shows deals and shared messages only: no files, quotes, invoices or self-service edits of contact details.
 - Import adds new contacts only; it never updates existing ones.
 - No duplicate merge tool for contacts already in the workspace.
 
@@ -38,8 +43,8 @@ At 360 px, from the keyboard-only browser pass (more, and 1280 px versions, in [
 
 <p>
 <img src="docs/screenshots/today-360.png" alt="Today screen at 360 px with follow-ups grouped by owner" width="200">
-<img src="docs/screenshots/import-preview-360.png" alt="Import preview at 360 px with a duplicate and a rejected row" width="200">
-<img src="docs/screenshots/contact-360.png" alt="Contact page at 360 px with long values" width="200">
+<img src="docs/screenshots/contact-360.png" alt="Contact page at 360 px with long values, portal access and email sync" width="200">
+<img src="docs/screenshots/portal-home-360.png" alt="Customer portal at 360 px with a deal and messages" width="200">
 </p>
 
 ## Requirements
@@ -47,7 +52,7 @@ At 360 px, from the keyboard-only browser pass (more, and 1280 px versions, in [
 | Component | Supported targets |
 | --- | --- |
 | PHP | 8.3 and 8.4 (web and CLI) |
-| Laravel | 13.48 (security fixes until March 17, 2028) |
+| Laravel | 13.49 (security fixes until March 17, 2028) |
 | Database | MySQL 8.4 or MariaDB 10.11, InnoDB, utf8mb4 |
 | Services | SMTP recommended, cron optional. No Redis, queue worker, daemon or Docker. |
 
@@ -73,6 +78,18 @@ php artisan test
 ```
 
 Set `CLIENTDESK_CURRENCY` (default `USD`) for the currency of new pipelines. Managers can change it until a deal has an amount.
+
+Optional settings for the portal and email sync (defaults shown):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `CLIENTDESK_PORTAL_LINK_MINUTES` | 30 | How long a portal sign-in link works |
+| `CLIENTDESK_PORTAL_IDLE_MINUTES` | 120 | A portal session ends after this long without a visit |
+| `CLIENTDESK_MAIL_SYNC` | true | Set to false to switch email sync off for the installation |
+| `CLIENTDESK_MAIL_SYNC_ALLOW_PRIVATE_HOSTS` | false | Allow mail servers on private or local addresses |
+| `CLIENTDESK_MAIL_SYNC_BATCH` | 50 | Messages read per run |
+| `CLIENTDESK_MAIL_SYNC_MAX_BYTES` | 2097152 | Larger messages keep only their subject |
+| `CLIENTDESK_MAIL_SYNC_STALE_MINUTES` | 15 | Without cron, how old the last run must be before a visit starts one |
 
 ## Documentation
 

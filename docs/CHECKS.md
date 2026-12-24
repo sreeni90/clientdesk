@@ -1,6 +1,34 @@
 # Checks
 
-Results of the ClientDesk product cases (A07-T01 to A07-T06) and the shared release cases (S-T01 to S-T10) for ClientDesk 0.1.0. The starter's own run is recorded in its repository.
+Results of the ClientDesk product cases (A07-T01 to A07-T06) and the shared release cases (S-T01 to S-T10) for ClientDesk 0.1.0, and the checks for the 0.2.0 customer portal and email sync. The starter's own run is recorded in its repository.
+
+## Run of 24 December 2026, ClientDesk 0.2.0 (customer portal and email sync)
+
+Environment: Laravel 13.49.0, PHP 8.3.6, MariaDB 10.11.14 and SQLite. The automated suite (233 tests) passed on MariaDB 10.11, including the four race tests; on SQLite 228 pass and 5 are skipped by design (the browser install and the race tests need MySQL or MariaDB). The 0.1.0 migrations followed by the 0.2.0 migration, a rollback of it and a re-run were tried on MariaDB.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Portal off by default, managers only | Pass | `PortalTest::test_the_portal_is_off_until_a_manager_turns_it_on`: `/portal/<ws>` is 404 until a manager turns it on; sales members get 403 on the settings. |
+| Access needs recorded consent | Pass | `test_access_needs_the_customers_agreement_and_an_enabled_portal`: no access without the consent box or with the portal off; the timeline records the address the customer agreed to. |
+| Only the contact's owner or a manager | Pass | `test_a_sales_member_manages_portal_access_only_for_their_own_contacts`: another member's contact answers 404 for access and shared updates. |
+| One-time link, nothing internal shown | Pass | `test_a_customer_signs_in_with_a_one_time_link_and_sees_only_what_is_shared`: the token is moved out of the address bar (Referrer-Policy no-referrer), opening the link does not use it, the portal shows the deal and the shared update but no internal note, other contact or portal log. |
+| Link used twice, expired, raced, other workspace | Pass | `test_a_link_works_once_and_not_after_it_expires`, `test_two_uses_of_the_same_link_open_one_session`, and `ConcurrencyTest::test_two_simultaneous_uses_of_a_portal_link_open_one_session` (two processes on MariaDB: one session). |
+| No account discovery | Pass | `test_asking_for_a_link_reveals_nothing_about_the_address`: unknown addresses and contacts without access get the same message and no email; `test_repeated_requests_send_one_link_a_minute`. |
+| Every way access ends | Pass | Removal by the team, the customer closing access, an email change (a case-only edit keeps it), turning the portal off and on, and 2 hours idle each end the open session on its next page load; links from before a removal stay dead after access is given again. |
+| Customer messages | Pass | `test_a_customer_message_reaches_the_timeline_and_the_owner`; the owner is not emailed after leaving the workspace; a link email whose access was removed before sending goes out as nothing. |
+| Email sync copies only team and contact mail | Pass | `MailSyncTest`: sent mail goes to each recipient contact, received mail to the sender contact only; newsletters, strangers and a stranger with a contact's address in the display name store nothing; opted-out contacts are left out; one workspace never copies into another. |
+| Resumes, de-duplicates, bounded | Pass | Same Message-ID twice copied once; later runs resume from the cursor; 50-message batches; first run looks back 200 messages; a renumbered folder is read again without duplicates; messages over 2 MB keep only the subject. |
+| No overlap, failures recorded | Pass | A held lease makes a second run return at once and an expired one does not block; `ConcurrencyTest::test_two_simultaneous_email_syncs_copy_once` (MariaDB); a failed sign-in is recorded, shown in words and releases the lease; a failing background sync never breaks the page. |
+| Without cron | Pass | Opening Today runs a sync after the response, not again until stale; with cron running, visits never sync. |
+| Retention | Pass | `test_copied_text_is_removed_after_the_retention_period`: after 30 days only "Email received: <subject>" remains. |
+| Password and settings | Pass | Managers only; password stored encrypted (raw column differs), kept when left empty, never shown; disconnecting deletes it. |
+| Private hosts | Pass | `test_mail_servers_on_private_addresses_are_refused_unless_allowed`: loopback, private, link-local and IPv6 loopback refused unless `CLIENTDESK_MAIL_SYNC_ALLOW_PRIVATE_HOSTS=true`. |
+| Real IMAP protocol | Pass | `ImapClientTest` against `tests/Fixtures/fake-imap-server.php` on 127.0.0.1: sign-in with a non-ASCII password sent as a literal, EXAMINE, UID SEARCH, sizes, bodies and headers by literal; wrong password and folder give clear reasons; a full sync through the real client. `EmailMessageTest` covers encoded headers, address lists, nested multipart, quoted-printable, base64 HTML-only mail, quoted history, signatures and broken input. |
+| S-T08 Browser pass | Pass | Local run with headless Chromium at 360 px (52 checks, 0 problems): portal sign-in page, the link's Continue page, portal home, Portal and email, the contact page, and three new error forms (invalid portal email, empty portal message, email sync without a server). |
+| S-T09 Backup and restore | Pass | `ReleaseChecksTest::test_s_t09_crm_data_survives_backup_and_restore` now includes the five new tables and reads the encrypted mailbox password back after restore. |
+| S-T10 Upgrade from 0.1.0 | Pass | 0.1.0 schema, then the 0.2.0 migration on MariaDB; rollback and re-apply clean. Both features stay off after the upgrade. |
+
+Not tried for real: a real mail provider's IMAP server (Gmail, Fastmail, a host's own mail), SSL/TLS and STARTTLS against a real certificate (the stand-in server is plain TCP), a real inbox receiving the portal emails, a real shared host, a screen reader and a real phone.
 
 ## Run of 22 December 2026, ClientDesk 0.1.0 (pre-release)
 
