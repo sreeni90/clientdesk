@@ -22,7 +22,7 @@ class Workspace extends Model
     /** Slugs that would collide with application paths. */
     public const RESERVED_SLUGS = [
         'admin', 'api', 'app', 'assets', 'build', 'dashboard', 'email', 'forgot-password', 'install',
-        'invitations', 'livewire', 'login', 'logout', 'operator', 'profile', 'register',
+        'invitations', 'livewire', 'login', 'logout', 'operator', 'portal', 'profile', 'register',
         'reset-password', 'settings', 'storage', 'up', 'user', 'w', 'workspaces', 'confirm-password',
     ];
 
@@ -79,6 +79,16 @@ class Workspace extends Model
     public function imports(): HasMany
     {
         return $this->hasMany(Import::class);
+    }
+
+    public function crmSetting(): HasOne
+    {
+        return $this->hasOne(CrmSetting::class);
+    }
+
+    public function mailAccount(): HasOne
+    {
+        return $this->hasOne(MailAccount::class);
     }
 
     public function pipeline(): HasOne

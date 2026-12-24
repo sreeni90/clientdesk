@@ -28,6 +28,16 @@ class ClientDeskServiceProvider extends ServiceProvider
         Gate::define('crm.pipeline', $atLeast(Role::Manager));
         Gate::define('crm.export', $atLeast(Role::Owner));
 
+        Gate::define('crm.settings', $atLeast(Role::Manager));
+
+        RateLimiter::for('portal-link', fn (Request $request) => [
+            Limit::perMinute(5)->by('portal-link|'.$request->ip()),
+            Limit::perHour(6)->by('portal-link|'.$request->route('ws').'|'.mb_strtolower(trim((string) $request->input('email')))),
+        ]);
+        RateLimiter::for('portal-resend', fn (Request $request) => Limit::perMinute(5)->by('portal-resend|'.($request->user()?->getKey() ?: $request->ip())));
+        RateLimiter::for('portal', fn (Request $request) => Limit::perMinute(30)->by('portal|'.$request->ip()));
+        RateLimiter::for('mail-sync', fn (Request $request) => Limit::perMinute(4)->by('mail-sync|'.($request->user()?->getKey() ?: $request->ip())));
+
         RateLimiter::for('imports', fn (Request $request) => Limit::perMinute(10)->by('imports|'.($request->user()?->getKey() ?: $request->ip())));
     }
 }

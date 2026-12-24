@@ -1,8 +1,12 @@
-@props(['name', 'label', 'options' => [], 'value' => null, 'placeholder' => null, 'help' => null, 'id' => null])
+@props(['name', 'label', 'options' => [], 'value' => null, 'placeholder' => null, 'help' => null, 'id' => null, 'bag' => 'default'])
 @php
     $id = $id ?? 'field-'.str_replace(['[', ']', '.'], '-', $name);
-    $error = $errors->first($name);
-    $current = (string) old($name, $value);
+    $error = $errors->getBag($bag)->first($name);
+    // Old input refills only the form that was sent (see the field component).
+    $refill = $bag === 'default'
+        ? collect($errors->getBags())->except('default')->every(fn ($b) => $b->isEmpty())
+        : $errors->getBag($bag)->any();
+    $current = (string) ($refill ? old($name, $value) : $value);
     $describedBy = trim(($error ? $id.'-error ' : '').($help ? $id.'-help' : ''));
 @endphp
 <div class="mb-4">

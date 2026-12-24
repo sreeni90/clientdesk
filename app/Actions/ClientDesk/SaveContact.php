@@ -37,9 +37,10 @@ class SaveContact
         }
 
         $normalized = Contact::normalizeEmail($data['email']);
+        $previousEmail = $contact?->normalized_email;
 
         try {
-            return DB::transaction(function () use ($actor, $workspace, $data, $contact, $ownerId, $normalized) {
+            return DB::transaction(function () use ($actor, $workspace, $data, $contact, $ownerId, $normalized, $previousEmail) {
                 $companyId = $this->company($actor, $workspace, $data);
 
                 $contact ??= new Contact;
@@ -60,6 +61,11 @@ class SaveContact
                     throw ValidationException::withMessages(['email' => self::DUPLICATE_MESSAGE]);
                 }
                 $contact->save();
+
+                if ($previousEmail !== null && $previousEmail !== $normalized) {
+                    // Portal consent was given for the old address.
+                    app(PortalAccounts::class)->emailChanged($actor, $contact);
+                }
 
                 ActivityLogger::record($workspace, $actor, $creating ? 'contact.created' : 'contact.updated', $contact);
 

@@ -12,7 +12,10 @@ use App\Http\Controllers\ClientDesk\ContactController;
 use App\Http\Controllers\ClientDesk\DealController;
 use App\Http\Controllers\ClientDesk\FollowUpController;
 use App\Http\Controllers\ClientDesk\ImportController;
+use App\Http\Controllers\ClientDesk\MailSyncController;
 use App\Http\Controllers\ClientDesk\PipelineController;
+use App\Http\Controllers\ClientDesk\PortalAccessController;
+use App\Http\Controllers\ClientDesk\PortalSettingsController;
 use App\Http\Controllers\ClientDesk\ReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
@@ -20,6 +23,7 @@ use App\Http\Controllers\InstallController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MembersController;
 use App\Http\Controllers\Operator\OperatorController;
+use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransferOwnershipController;
 use App\Http\Controllers\WorkspaceController;
@@ -28,6 +32,19 @@ use Illuminate\Support\Facades\Route;
 
 // Public pages
 Route::view('/', 'public.home')->name('home');
+
+// Customer portal: customers sign in with a one-time emailed link, never a password.
+Route::prefix('portal/{ws}')->name('portal.')->middleware('throttle:portal')->group(function () {
+    Route::get('/', [PortalController::class, 'show'])->name('show');
+    Route::post('/link', [PortalController::class, 'link'])->middleware('throttle:portal-link')->name('link');
+    Route::get('/enter/{token}', [PortalController::class, 'token'])->name('token');
+    Route::get('/enter', [PortalController::class, 'enter'])->name('enter');
+    Route::post('/enter', [PortalController::class, 'enterStore'])->name('enter.store');
+    Route::get('/home', [PortalController::class, 'home'])->name('home');
+    Route::post('/messages', [PortalController::class, 'message'])->name('messages');
+    Route::post('/leave', [PortalController::class, 'leave'])->name('leave');
+    Route::post('/close', [PortalController::class, 'close'])->name('close');
+});
 
 // Installer: closed until a setup secret exists, closed for good after setup.
 Route::prefix('install')->name('install.')->group(function () {
@@ -147,5 +164,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/deals/{deal}/stage', [DealController::class, 'stage'])->whereNumber('deal')->name('deals.stage');
 
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+
+        // Customer portal and email sync.
+        Route::get('/connections', [PortalSettingsController::class, 'show'])->name('connections.show');
+        Route::put('/connections/portal', [PortalSettingsController::class, 'update'])->name('connections.portal');
+        Route::put('/connections/mail', [MailSyncController::class, 'update'])->name('connections.mail');
+        Route::post('/connections/mail/test', [MailSyncController::class, 'test'])->middleware('throttle:mail-sync')->name('connections.mail.test');
+        Route::post('/connections/mail/sync', [MailSyncController::class, 'sync'])->middleware('throttle:mail-sync')->name('connections.mail.sync');
+        Route::delete('/connections/mail', [MailSyncController::class, 'destroy'])->name('connections.mail.destroy');
+        Route::post('/contacts/{contact}/portal', [PortalAccessController::class, 'grant'])->whereNumber('contact')->name('contacts.portal.grant');
+        Route::post('/contacts/{contact}/portal/link', [PortalAccessController::class, 'resend'])->whereNumber('contact')->middleware('throttle:portal-resend')->name('contacts.portal.link');
+        Route::delete('/contacts/{contact}/portal', [PortalAccessController::class, 'revoke'])->whereNumber('contact')->name('contacts.portal.revoke');
+        Route::post('/contacts/{contact}/updates', [PortalAccessController::class, 'share'])->whereNumber('contact')->name('contacts.updates.store');
+        Route::put('/contacts/{contact}/email-sync', [PortalAccessController::class, 'emailSync'])->whereNumber('contact')->name('contacts.email-sync');
     });
 });

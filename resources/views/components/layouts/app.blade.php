@@ -13,6 +13,7 @@
         $links[] = ['Members', route('workspaces.members', $workspace->slug), request()->routeIs('workspaces.members')];
         $links[] = ['Files', route('files.index', $workspace->slug), request()->routeIs('files.*')];
         if ($role && $role->atLeast(\App\Enums\Role::Manager)) {
+            $links[] = ['Portal and email', route('connections.show', $workspace->slug), request()->routeIs('connections.*')];
             $links[] = ['Activity', route('activity.index', $workspace->slug), request()->routeIs('activity.*')];
             $links[] = ['Settings', route('workspaces.settings', $workspace->slug), request()->routeIs('workspaces.settings')];
         }

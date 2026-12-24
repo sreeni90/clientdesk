@@ -3,27 +3,37 @@
 namespace Tests\Feature\ClientDesk;
 
 use App\Actions\ClientDesk\Imports;
+use App\Actions\ClientDesk\PortalAccounts;
 use App\Actions\ClientDesk\QualifyContact;
 use App\Models\Activity;
 use App\Models\Contact;
+use App\Models\CrmSetting;
 use App\Models\Deal;
 use App\Models\Import;
+use App\Models\MailAccount;
+use App\Models\PortalLink;
+use App\Models\SyncedEmail;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\ClientDesk\MailSync;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\Concerns\BuildsClientDesk;
+use Tests\Concerns\FakesMailbox;
 use Tests\TestCase;
 
 /**
  * A07-T03 and the import's "repeated confirmation" rule under real
  * concurrency, on MySQL or MariaDB: two processes send the same command at
- * the same moment. Exactly one deal (or one import result) comes out.
+ * the same moment. Exactly one deal (or one import result) comes out. The
+ * same holds for a portal sign-in link (one session) and email sync (one copy).
  */
 class ConcurrencyTest extends TestCase
 {
     use BuildsClientDesk;
+    use FakesMailbox;
 
     protected function setUp(): void
     {
@@ -64,6 +74,44 @@ class ConcurrencyTest extends TestCase
             $this->assertSame(['applied:2', 'applied:2'], $outcomes, 'Both see the same, original result.');
             $this->assertSame(2, Contact::query()->where('workspace_id', $ws->id)->count());
             $this->assertSame('applied', Import::query()->findOrFail($import->id)->status);
+        });
+    }
+
+    public function test_two_simultaneous_uses_of_a_portal_link_open_one_session(): void
+    {
+        $this->committed(function () {
+            Mail::fake();
+            $ws = $this->crm();
+            CrmSetting::for($ws)->forceFill(['portal_enabled' => true])->save();
+            $contact = $this->contactFor($ws, $ws->owner, 'Avery Example', 'avery@example.com');
+            app(PortalAccounts::class)->grant($ws->owner, $contact);
+            $link = PortalLink::query()->sole();
+            $token = $link->token_encrypted;
+
+            $outcomes = $this->race('portal_links', $link->id, fn () => app(PortalAccounts::class)
+                ->consume(Workspace::query()->findOrFail($ws->id), $token) ? 'opened' : 'refused');
+
+            $this->assertSame(['opened', 'refused'], $outcomes);
+        });
+    }
+
+    public function test_two_simultaneous_email_syncs_copy_once(): void
+    {
+        $this->committed(function () {
+            $ws = $this->crm();
+            $this->contactFor($ws, $ws->owner, 'Avery Example', 'avery@example.com');
+            $account = $this->mailAccount($ws);
+            $this->fakeMailbox()->add($this->email('avery@example.com', 'sales@example.com', 'Hello', 'Hi'));
+
+            $outcomes = $this->race('mail_accounts', $account->id, function () use ($account) {
+                $result = app(MailSync::class)->run(MailAccount::query()->findOrFail($account->id));
+
+                return $result === null ? 'busy' : 'copied:'.$result['copied'];
+            });
+
+            $this->assertContains($outcomes, [['busy', 'copied:1'], ['copied:0', 'copied:1']]);
+            $this->assertSame(1, SyncedEmail::query()->count());
+            $this->assertSame(1, Activity::query()->where('type', 'email')->count());
         });
     }
 

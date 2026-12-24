@@ -98,13 +98,77 @@
             <ol class="divide-y divide-zinc-100 dark:divide-zinc-700">
                 @forelse ($activities as $activity)
                     <li class="py-2">
-                        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ $activity->typeLabel() }} · {{ $activity->occurred_at->timezone($tz)->format('j M Y, H:i') }} · {{ $activity->actor?->name ?? 'Former member' }}</p>
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ $activity->typeLabel() }} · {{ $activity->occurred_at->timezone($tz)->format('j M Y, H:i') }} · {{ $activity->actorLabel() }}@if ($activity->isShared()) · <strong>Visible in the portal</strong>@endif</p>
                         <p class="whitespace-pre-line break-words">{{ $activity->note }}</p>
                     </li>
                 @empty
                     <li class="py-2">Nothing yet.</li>
                 @endforelse
             </ol>
+        </section>
+    </div>
+
+
+    <div class="mb-6 grid gap-6 lg:grid-cols-2">
+        <section class="card" aria-labelledby="portal-heading">
+            <h2 id="portal-heading" class="mb-3 text-lg font-semibold">Customer portal</h2>
+            @if (! $portalEnabled)
+                <p class="mb-2">The customer portal is off for this workspace.</p>
+                @can('crm.settings', $workspace)
+                    <a class="link" href="{{ route('connections.show', $workspace->slug) }}">Turn it on in Portal and email</a>
+                @else
+                    <p class="text-sm text-zinc-600 dark:text-zinc-400">A manager can turn it on.</p>
+                @endcan
+            @elseif ($portalAccess?->isActive())
+                <p class="mb-1">{{ $contact->name }} can sign in at <span class="break-all">{{ route('portal.show', $workspace->slug) }}</span> with a link sent to {{ $contact->email }}.</p>
+                <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Access since {{ $portalAccess->granted_at->timezone($tz)->format('j M Y') }} · Last visit {{ $portalAccess->last_seen_at ? $portalAccess->last_seen_at->timezone($tz)->format('j M Y, H:i') : 'not yet' }}</p>
+                <form method="POST" action="{{ route('contacts.updates.store', [$workspace->slug, $contact->id]) }}" class="mb-4">
+                    @csrf
+                    <x-textarea-field name="update" bag="update" label="Update for the customer" rows="3" required maxlength="2000"
+                        help="{{ $contact->name }} sees this in the portal. Notes added to the timeline stay internal." />
+                    <button class="btn-primary">Share update</button>
+                </form>
+                <div class="flex flex-wrap gap-2">
+                    <form method="POST" action="{{ route('contacts.portal.link', [$workspace->slug, $contact->id]) }}">@csrf<button class="btn-secondary">Email a new sign-in link</button></form>
+                    <form method="POST" action="{{ route('contacts.portal.revoke', [$workspace->slug, $contact->id]) }}">@csrf @method('DELETE')<button class="btn-secondary">Remove portal access</button></form>
+                </div>
+            @else
+                @if ($portalAccess)
+                    <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-400">{{ $portalAccess->revokedLabel() }} on {{ $portalAccess->revoked_at->timezone($tz)->format('j M Y') }}.</p>
+                @endif
+                <p class="mb-3">Give {{ $contact->name }} a sign-in to see their deals and the updates you share, and to message you.</p>
+                <form method="POST" action="{{ route('contacts.portal.grant', [$workspace->slug, $contact->id]) }}">
+                    @csrf
+                    @php($consentError = $errors->getBag('portal')->first('consent'))
+                    <div class="mb-4">
+                        <div class="flex items-start gap-2">
+                            <input id="portal-consent" type="checkbox" name="consent" value="1" class="mt-1 h-5 w-5" @if ($consentError) aria-invalid="true" aria-describedby="portal-consent-error" @endif>
+                            <label for="portal-consent">{{ $contact->name }} agreed to receive portal sign-in emails at <span class="break-all">{{ $contact->email }}</span>.</label>
+                        </div>
+                        @if ($consentError)
+                            <p id="portal-consent-error" class="mt-1 text-sm text-red-700 dark:text-red-300">{{ $consentError }}</p>
+                        @endif
+                    </div>
+                    <button class="btn-primary">Give portal access</button>
+                </form>
+            @endif
+        </section>
+
+        <section class="card" aria-labelledby="sync-heading">
+            <h2 id="sync-heading" class="mb-3 text-lg font-semibold">Email sync</h2>
+            @if (! $mailSyncOn)
+                <p class="mb-2">Email sync is not set up for this workspace.</p>
+            @endif
+            <form method="POST" action="{{ route('contacts.email-sync', [$workspace->slug, $contact->id]) }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="email_sync" value="0">
+                <div class="mb-4 flex items-start gap-2">
+                    <input id="email-sync" type="checkbox" name="email_sync" value="1" class="mt-1 h-5 w-5" @checked($contact->email_sync)>
+                    <label for="email-sync">Copy emails with {{ $contact->name }} to this timeline. Untick if they asked not to be tracked; emails already copied stay.</label>
+                </div>
+                <button class="btn-secondary">Save email choice</button>
+            </form>
         </section>
     </div>
 

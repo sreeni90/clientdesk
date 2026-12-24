@@ -8,6 +8,7 @@ use App\Models\Delivery;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\ClientDesk\PortalMail;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -123,6 +124,8 @@ class Outbox
         return match ($delivery->kind) {
             'invitation' => self::buildInvitation($delivery),
             'smtp_test' => new SmtpTestMail,
+            'portal_link' => PortalMail::link($delivery),
+            'portal_message' => PortalMail::message($delivery),
             default => null,
         };
     }

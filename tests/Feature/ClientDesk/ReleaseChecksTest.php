@@ -2,16 +2,21 @@
 
 namespace Tests\Feature\ClientDesk;
 
+use App\Actions\ClientDesk\PortalAccounts;
 use App\Actions\ClientDesk\Reminders;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\CrmSetting;
 use App\Models\Deal;
 use App\Models\Import;
+use App\Models\MailAccount;
 use App\Models\Membership;
+use App\Models\SyncedEmail;
 use App\Support\Backup;
 use App\Support\ClientDesk\Pipelines;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\BuildsClientDesk;
 use Tests\TestCase;
@@ -101,10 +106,20 @@ class ReleaseChecksTest extends TestCase
 
         $ws = $this->crm();
         $this->artisan('clientdesk:demo', ['workspace' => $ws->slug])->assertSuccessful();
+        // 0.2.0 tables: portal settings and access, and a mailbox with one copied email.
+        Mail::fake();
+        CrmSetting::for($ws)->forceFill(['portal_enabled' => true])->save();
+        $contact = $ws->contacts()->firstOrFail();
+        app(PortalAccounts::class)->grant($ws->owner, $contact);
+        $account = new MailAccount;
+        $account->forceFill(['host' => 'imap.example.com', 'username' => 'sales@example.com', 'password_encrypted' => 'app-password-1']);
+        $account->workspace_id = $ws->id;
+        $account->save();
+        SyncedEmail::query()->create(['workspace_id' => $ws->id, 'message_key' => str_repeat('a', 64), 'direction' => 'in', 'subject' => 'Hello', 'from_address' => $contact->normalized_email, 'sent_at' => now()]);
 
         $zip = $this->privateRoot.'/crm-backup.zip';
         $result = Backup::create($zip, 'backup-pass-123');
-        foreach (['companies', 'contacts', 'pipelines', 'stages', 'deals', 'activities', 'reminders', 'imports'] as $table) {
+        foreach (['companies', 'contacts', 'pipelines', 'stages', 'deals', 'activities', 'reminders', 'imports', 'crm_settings', 'portal_accesses', 'portal_links', 'mail_accounts', 'synced_emails'] as $table) {
             $this->assertGreaterThan(0, $result['manifest']['tables'][$table] ?? 0, "$table is in the backup");
         }
 
@@ -112,6 +127,8 @@ class ReleaseChecksTest extends TestCase
             $restored = Backup::restore($zip, 'backup-pass-123', 'restore_target');
             $this->assertSame($result['manifest']['tables'], $restored['counts']);
             $this->assertSame(50000, (int) DB::connection('restore_target')->table('deals')->where('title', 'Website refresh')->value('amount_minor'));
+            // The same APP_KEY reads the encrypted mailbox password after restore.
+            $this->assertSame('app-password-1', decrypt(DB::connection('restore_target')->table('mail_accounts')->value('password_encrypted'), false));
         } finally {
             if ($default !== 'sqlite') {
                 Schema::connection('restore_target')->dropAllTables();

@@ -6,7 +6,9 @@ use App\Actions\ClientDesk\Reminders;
 use App\Models\ActivityLog;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\CrmSetting;
 use App\Models\Deal;
+use App\Models\PortalAccess;
 use App\Support\ClientDesk\Pipelines;
 use Tests\Concerns\BuildsClientDesk;
 use Tests\TestCase;
@@ -52,12 +54,21 @@ class IsolationTest extends TestCase
         $as->delete($w('/pipeline/stages/'.$stage->id))->assertNotFound();
         $as->get($w('/companies/'.$company->id.'/edit'))->assertNotFound();
         $as->put($w('/companies/'.$company->id), ['name' => 'Owned'])->assertNotFound();
+        CrmSetting::for($attacker)->forceFill(['portal_enabled' => true])->save();
+        $as->post($w('/contacts/'.$contact->id.'/portal'), ['consent' => '1'])->assertNotFound();
+        $as->post($w('/contacts/'.$contact->id.'/portal/link'))->assertNotFound();
+        $as->delete($w('/contacts/'.$contact->id.'/portal'))->assertNotFound();
+        $as->post($w('/contacts/'.$contact->id.'/updates'), ['update' => 'x'])->assertNotFound();
+        $as->put($w('/contacts/'.$contact->id.'/email-sync'), ['email_sync' => '0'])->assertNotFound();
+        $as->get($this->ws($victim, '/connections'))->assertNotFound();
         // The victim's own address is not reachable without a membership either.
         $as->get($this->ws($victim, '/contacts'))->assertNotFound();
         $as->get($this->ws($victim, '/contacts/export'))->assertNotFound();
 
         $this->assertSame('Victim Lead', $contact->refresh()->name);
         $this->assertSame('new', $contact->lead_state);
+        $this->assertTrue($contact->email_sync);
+        $this->assertSame(0, PortalAccess::query()->count());
         $this->assertTrue($deal->refresh()->stage->isOpen());
         $this->assertNull($reminder->refresh()->completed_at);
         $this->assertSame('Victim Co', $company->refresh()->name);

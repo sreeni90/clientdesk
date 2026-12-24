@@ -10,8 +10,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Company;
 use App\Models\Contact;
+use App\Models\CrmSetting;
 use App\Models\Deal;
 use App\Support\ActivityLogger;
+use App\Support\ClientDesk\MailSync;
 use App\Support\ClientDesk\Money;
 use App\Support\ClientDesk\Pipelines;
 use App\Support\Csv;
@@ -32,6 +34,7 @@ class ContactController extends Controller
     {
         $workspace = $current->workspace;
         $this->authorize('crm.use', $workspace);
+        MailSync::afterResponseIfStale($workspace);
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', Rule::in(Contact::STATES)],
@@ -101,6 +104,9 @@ class ContactController extends Controller
             'members' => $user->can('crm.team', $workspace) ? $workspace->activeUsers() : collect(),
             'transitions' => ChangeLeadState::ALLOWED[$contact->lead_state] ?? [],
             'loggable' => Activity::LOGGABLE,
+            'portalEnabled' => (bool) CrmSetting::for($workspace)->portal_enabled,
+            'portalAccess' => $contact->portalAccess,
+            'mailSyncOn' => (bool) $workspace->mailAccount?->enabled && MailSync::available(),
         ]);
     }
 

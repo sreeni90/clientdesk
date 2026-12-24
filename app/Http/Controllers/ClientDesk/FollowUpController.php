@@ -6,6 +6,7 @@ use App\Actions\ClientDesk\LogActivity;
 use App\Actions\ClientDesk\Reminders;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
+use App\Support\ClientDesk\MailSync;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class FollowUpController extends Controller
     {
         $workspace = $current->workspace;
         $this->authorize('crm.use', $workspace);
+        MailSync::afterResponseIfStale($workspace);
         $user = $request->user();
         $team = $user->can('crm.team', $workspace);
         // A manager sees their own list by default and may pick a person or the whole team.

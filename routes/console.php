@@ -1,7 +1,11 @@
 <?php
 
 use App\Actions\ClientDesk\Imports;
+use App\Actions\ClientDesk\PortalAccounts;
 use App\Models\Invitation;
+use App\Models\MailAccount;
+use App\Support\ClientDesk\Mail\MailSyncException;
+use App\Support\ClientDesk\MailSync;
 use App\Support\Outbox;
 use App\Support\Scheduler;
 use Illuminate\Support\Facades\Artisan;
@@ -32,7 +36,39 @@ Artisan::command('clientdesk:prune-imports', function () {
     $this->info("Expired {$count} import previews.");
 })->purpose('Expire old import previews and delete their temporary files');
 
+Artisan::command('clientdesk:sync-mail', function () {
+    $sync = app(MailSync::class);
+    if (! MailSync::available()) {
+        $this->info('Email sync is switched off for this installation.');
+
+        return;
+    }
+    foreach (MailAccount::query()->get() as $account) {
+        // Retention applies even to a mailbox whose sync is turned off.
+        $sync->purge($account);
+        if (! $account->enabled) {
+            continue;
+        }
+        try {
+            $result = $sync->run($account);
+            $this->info($result === null
+                ? "Workspace {$account->workspace_id}: a sync is already running."
+                : "Workspace {$account->workspace_id}: {$result['copied']} copied, {$result['skipped']} passed over.");
+        } catch (MailSyncException $e) {
+            $this->warn("Workspace {$account->workspace_id}: {$e->reason}");
+        }
+    }
+})->purpose('Copy new emails with contacts into their timelines');
+
+Artisan::command('clientdesk:prune-portal-links', function () {
+    // Links are checked on every use; this only clears old rows.
+    $count = app(PortalAccounts::class)->prune();
+    $this->info("Removed {$count} old portal sign-in links.");
+})->purpose('Remove used and expired portal sign-in links');
+
 Schedule::command('starter:heartbeat')->everyMinute();
 Schedule::command('deliveries:retry')->everyMinute()->withoutOverlapping(10);
 Schedule::command('invitations:purge')->daily();
 Schedule::command('clientdesk:prune-imports')->hourly();
+Schedule::command('clientdesk:prune-portal-links')->hourly();
+Schedule::command('clientdesk:sync-mail')->everyFiveMinutes()->withoutOverlapping(10);

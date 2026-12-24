@@ -8,9 +8,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 // workspace_id, normalized_email and lead_state change only through the actions.
-#[Fillable(['name', 'email', 'phone', 'company_id', 'owner_id', 'notes'])]
+#[Fillable(['name', 'email', 'phone', 'company_id', 'owner_id', 'notes', 'email_sync'])]
 class Contact extends Model
 {
     public const NEW = 'new';
@@ -32,9 +33,19 @@ class Contact extends Model
         return mb_strtolower(trim((string) $email), 'UTF-8');
     }
 
+    protected function casts(): array
+    {
+        return ['email_sync' => 'boolean'];
+    }
+
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
+    }
+
+    public function portalAccess(): HasOne
+    {
+        return $this->hasOne(PortalAccess::class);
     }
 
     public function company(): BelongsTo
